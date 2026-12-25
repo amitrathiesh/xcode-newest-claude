@@ -1,3 +1,5 @@
+![xcode-newest-claude — The newest Claude, in Xcode's own chat](xcode-newest-claude-banner.png)
+
 # xcode-newest-claude
 
 Two things for Claude in Xcode's own chat:
