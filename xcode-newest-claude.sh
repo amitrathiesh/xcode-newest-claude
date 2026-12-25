@@ -88,7 +88,7 @@ check() {
 
     if [ "$new" != "$old" ]; then
         log "updated $old to $new"
-        tell_user "Claude was updated from $old to $new. Quit and reopen Xcode when your chats are finished to use it."
+        tell_user "Claude was updated from $old to $new. To use it, quit and reopen Xcode when your chats are finished, then start a new chat."
         return 0
     fi
     log "already up to date ($new)"
