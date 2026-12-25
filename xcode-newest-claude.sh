@@ -7,8 +7,8 @@
 #   ./xcode-newest-claude.sh status      show what Xcode will run
 #   ./xcode-newest-claude.sh uninstall   turn it off and remove it
 #
-# When Xcode opens, launchd runs `check`: it updates Claude Code at most once a
-# day, and says so when Xcode needs a restart. It never quits Xcode itself.
+# While Xcode is open, launchd runs `check`: it updates Claude Code once a day,
+# and offers to restart Xcode when that's needed. It never restarts it unasked.
 #
 # It relies on an Xcode preference Apple doesn't document, so an Xcode update
 # could stop it working. Xcode's own copy of Claude is never touched.
@@ -51,28 +51,57 @@ end run
 EOF
 }
 
+# offer_restart <xcode pid> <message>: true only if Xcode was restarted.
+offer_restart() {
+    local answer app _
+    log "told user: $2"
+    answer="$(osascript - "$2" 2>/dev/null <<'EOF'
+on run argv
+    display dialog (item 1 of argv) with title "Claude in Xcode" buttons {"Later", "Restart Xcode"} default button "Later" with icon note giving up after 1800
+end run
+EOF
+)"
+    case "$answer" in *"Restart Xcode"*) ;; *) return 1 ;; esac
+
+    # The message can stay up for a while, so make sure this is still Xcode.
+    app="$(ps -o comm= -p "$1")"
+    case "$app" in */Contents/MacOS/Xcode) app="${app%/Contents/MacOS/*}" ;; *) return 1 ;; esac
+
+    # A normal quit, like Cmd+Q: Xcode can still ask about a running build.
+    osascript -l JavaScript - "$1" >/dev/null 2>&1 <<'EOF'
+ObjC.import("AppKit")
+function run(argv) { return $.NSRunningApplication.runningApplicationWithProcessIdentifier(Number(argv[0])).terminate }
+EOF
+    for _ in $(seq 120); do kill -0 "$1" 2>/dev/null || break; sleep 1; done
+    if kill -0 "$1" 2>/dev/null; then log "Xcode didn't quit, leaving it open"; return 1; fi
+    open "$app"
+    log "restarted Xcode"
+}
+
 check() {
-    local pid launch current old new builtin
+    local pid launch was old new builtin
     pid="$(pgrep -nx Xcode)" || return 0
     launch="$pid $(ps -o lstart= -p "$pid")"
-    [ "$launch" = "$(cat "$DIR/last-launch" 2>/dev/null)" ] && return 0  # this launch is done
-    echo "$launch" >"$DIR/last-launch"
 
-    current="$(setting)"
-    if [ -z "$current" ]; then
-        defaults write com.apple.dt.Xcode "$KEY" -string "$CLAUDE"
-        log "setting was missing, put it back"
-        tell_user "Xcode had stopped using your updated Claude, so the setting was turned back on. Quit and reopen Xcode when your chats are finished."
-    elif [ "$current" != "$CLAUDE" ]; then
-        log "setting points to $current, leaving it alone"
-        return 0
+    if [ "$launch" != "$(cat "$DIR/last-launch" 2>/dev/null)" ]; then  # Xcode was just opened
+        echo "$launch" >"$DIR/last-launch"
+        version >"$DIR/launch-version"
+        rm -f "$DIR/last-try"
+        if [ -z "$(setting)" ]; then
+            defaults write com.apple.dt.Xcode "$KEY" -string "$CLAUDE"
+            log "setting was missing, put it back"
+            offer_restart "$pid" "Xcode had stopped using your updated Claude, so the setting was turned back on. Restart Xcode to use it, then start a new chat. Restarting stops any chat or build that's running." && return 0
+        fi
     fi
+    [ "$(setting)" = "$CLAUDE" ] || return 0  # turned off, or set to something else
 
     [ "$(date +%F)" = "$(cat "$DIR/last-update" 2>/dev/null)" ] && return 0  # once a day
+    [ -n "$(find "$DIR/last-try" -mmin -55 2>/dev/null)" ] && return 0       # failed within the hour
+    touch "$DIR/last-try"
 
     old="$(version)"
     if ! "$CLAUDE" update >>"$DIR/log.txt" 2>&1; then
-        log "update failed, will try again next time Xcode opens"
+        log "update failed, will try again in an hour"
         return 0
     fi
     date +%F >"$DIR/last-update"
@@ -86,12 +115,14 @@ check() {
         return 1
     fi
 
-    if [ "$new" != "$old" ]; then
-        log "updated $old to $new"
-        tell_user "Claude was updated from $old to $new. To use it, quit and reopen Xcode when your chats are finished, then start a new chat."
+    if [ "$new" != "$old" ]; then log "updated $old to $new"; else log "already up to date ($new)"; fi
+
+    # Compared with when Xcode opened, so choosing Later brings a reminder the next day.
+    was="$(cat "$DIR/launch-version" 2>/dev/null)"
+    if [ "$new" != "${was:-$old}" ]; then
+        offer_restart "$pid" "Claude was updated from ${was:-$old} to $new. Restart Xcode to use it, then start a new chat. Restarting stops any chat or build that's running."
         return 0
     fi
-    log "already up to date ($new)"
 
     builtin="$(builtin_version)"
     if [ -n "$builtin" ] && [ "$builtin" != "$new" ] &&
@@ -137,6 +168,7 @@ install() {
     defaults write com.apple.dt.Xcode "$KEY" -string "$CLAUDE"
 
     # Xcode saves its preferences as it opens, so that file is the launch signal.
+    # The hourly run is for when Xcode stays open for days.
     rm -f "$PLIST"
     plutil -create xml1 "$PLIST"
     plutil -insert Label -string "$LABEL" "$PLIST"
@@ -145,6 +177,7 @@ install() {
     plutil -insert ProgramArguments.1 -string check "$PLIST"
     plutil -insert WatchPaths -array "$PLIST"
     plutil -insert WatchPaths.0 -string "$XCODE_PREFS" "$PLIST"
+    plutil -insert StartInterval -integer 3600 "$PLIST"
     plutil -insert ThrottleInterval -integer 30 "$PLIST"
     plutil -insert ProcessType -string Background "$PLIST"
 
@@ -168,7 +201,8 @@ status() {
 uninstall() {
     launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null
     if [ "$(setting)" = "$CLAUDE" ]; then defaults delete com.apple.dt.Xcode "$KEY"; fi
-    rm -f "$PLIST" "$DIR/xcode-newest-claude.sh" "$DIR/last-launch" "$DIR/last-update" "$DIR/log.txt"
+    rm -f "$PLIST" "$DIR/xcode-newest-claude.sh" "$DIR/last-launch" "$DIR/launch-version" \
+        "$DIR/last-try" "$DIR/last-update" "$DIR/log.txt"
     rmdir "$DIR" 2>/dev/null
     local skill
     for skill in "$XCODE_SKILL" "$TERMINAL_SKILL"; do

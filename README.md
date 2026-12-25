@@ -57,8 +57,8 @@ It runs on Claude Sonnet without re-reading your whole chat, so it uses fewer to
 ## How the newest Claude part works
 
 - **Sets one Xcode preference** that points Xcode's Claude agent at `~/.local/bin/claude`.
-- **Checks for updates when you open Xcode**, at most once a day, by running `claude update`.
-- **Tells you when to restart Xcode** after an update. It never quits Xcode for you. Start a new chat after restarting to get the new version.
+- **Checks for updates once a day while Xcode is open**, by running `claude update`. Updates install by themselves, with nothing to click.
+- **Offers to restart Xcode** after an update, because Xcode needs it to use the new version. Choose **Restart Xcode**, or **Later** to be reminded the next day. It never restarts Xcode unless you click. Restarting stops any chat or build that's running, and you need to start a new chat afterwards.
 - **Checks that Claude Code is signed by Anthropic** after each update. If it isn't, Xcode goes back to its built-in Claude.
 
 It doesn't change Xcode's own copy of Claude, and it doesn't read your login, code or chats.
@@ -110,7 +110,7 @@ Then quit and reopen Xcode.
 - **The latest model isn't showing:** start a new chat. If it still isn't there, quit Xcode completely (Cmd+Q), reopen it, start another new chat, then run `status`.
 - **Claude stops working in Xcode:** uninstall, then reopen Xcode.
 - **`/testflight` fails:** it shows the errors and where the full log is, in `~/Library/Logs/testflight`.
-- **It isn't updating:** look at `~/Library/Application Support/xcode-newest-claude/log.txt`. It only checks when Xcode opens, so if you leave Xcode open for days, reopen it.
+- **It isn't updating:** look at `~/Library/Application Support/xcode-newest-claude/log.txt`. It only checks while Xcode is open. If an update fails, it tries again within about an hour.
 
 Please [open an issue](https://github.com/amitrathiesh/xcode-newest-claude/issues) with your macOS and Xcode versions and what `status` prints. The paths it prints include your Mac username, so remove that first if you'd rather not share it.
 
