@@ -1,6 +1,7 @@
 #!/bin/bash
 # Makes Xcode's built-in Claude agent run the Claude Code installed on this Mac,
-# and keeps that copy up to date. Unofficial: not from Apple or Anthropic.
+# and keeps that copy up to date. Also adds a /testflight command to Xcode's
+# Claude chat. Unofficial: not from Apple or Anthropic.
 #
 #   ./xcode-newest-claude.sh install     turn it on
 #   ./xcode-newest-claude.sh status      show what Xcode will run
@@ -21,6 +22,7 @@ DIR="$HOME/Library/Application Support/xcode-newest-claude"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 XCODE_PREFS="$HOME/Library/Preferences/com.apple.dt.Xcode.plist"
 AGENTS="$HOME/Library/Developer/Xcode/CodingAssistant/Agents"
+SKILL="$HOME/Library/Developer/Xcode/CodingAssistant/ClaudeAgentConfig/skills/testflight"
 ANTHROPIC_TEAM="Q6L2SF6YDW"
 
 log()     { echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >>"$DIR/log.txt"; }
@@ -97,6 +99,18 @@ check() {
     fi
 }
 
+skill_is_ours() { grep -qs "installed by xcode-newest-claude" "$SKILL/SKILL.md"; }
+
+install_testflight() {
+    local from; from="$(cd "$(dirname "$0")" && pwd)/testflight"
+    [ -f "$from/SKILL.md" ] || return 0  # run from the installed copy: nothing to add
+    if [ -e "$SKILL" ] && ! skill_is_ours; then
+        echo "You already have your own /testflight, so that was left as it is."
+        return 0
+    fi
+    mkdir -p "$SKILL" && cp "$from/SKILL.md" "$from/testflight.sh" "$SKILL/" && chmod 755 "$SKILL/testflight.sh"
+}
+
 install() {
     if [ ! -x "$CLAUDE" ]; then
         echo "Claude Code isn't installed at $CLAUDE." >&2
@@ -127,6 +141,7 @@ install() {
 
     launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null
     launchctl bootstrap "gui/$(id -u)" "$PLIST" || { echo "Couldn't start the background job." >&2; exit 1; }
+    install_testflight
     echo "On. Quit and reopen Xcode, then start a new chat."
     status
 }
@@ -137,6 +152,7 @@ status() {
     echo "Your Claude:      $(version)"
     echo "Xcode's built-in: $(builtin_version)"
     echo "Background job:   $(launchctl print "gui/$(id -u)/$LABEL" >/dev/null 2>&1 && echo on || echo off)"
+    echo "/testflight:      $(if skill_is_ours; then echo on; elif [ -e "$SKILL" ]; then echo "your own version"; else echo off; fi)"
     echo "Last update check: $(cat "$DIR/last-update" 2>/dev/null || echo never)"
 }
 
@@ -145,11 +161,15 @@ uninstall() {
     if [ "$(setting)" = "$CLAUDE" ]; then defaults delete com.apple.dt.Xcode "$KEY"; fi
     rm -f "$PLIST" "$DIR/xcode-newest-claude.sh" "$DIR/last-launch" "$DIR/last-update" "$DIR/log.txt"
     rmdir "$DIR" 2>/dev/null
+    if skill_is_ours; then
+        rm -f "$SKILL/SKILL.md" "$SKILL/testflight.sh"
+        rmdir "$SKILL" 2>/dev/null
+    fi
     echo "Uninstalled. Quit and reopen Xcode to go back to its built-in Claude."
     echo "Claude Code itself, your chats and your memory were not touched."
 }
 
 case "${1:-}" in
     install|status|uninstall|check) "$1" ;;
-    *) sed -n '2,13s/^# \{0,1\}//p' "$0"; exit 2 ;;
+    *) sed -n '2,14s/^# \{0,1\}//p' "$0"; exit 2 ;;
 esac

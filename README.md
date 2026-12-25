@@ -1,6 +1,9 @@
 # xcode-newest-claude
 
-Use the newest Claude in Xcode's own chat, without waiting for Xcode to update its agent.
+Two things for Claude in Xcode's own chat:
+
+- **The newest Claude**, without waiting for Xcode to update its agent
+- **`/testflight`**, one command to commit your work and upload your app to TestFlight
 
 Xcode comes with its own copy of Claude Code, which can be weeks behind. New models need a new version, so they don't show up in Xcode until that copy is updated. This script tells Xcode to run the Claude Code already installed on your Mac, and keeps it up to date.
 
@@ -12,6 +15,7 @@ You keep Xcode's chat, your login, your project memory and your settings. There'
 
 - A Mac with Xcode 27 and its Claude agent already set up and signed in
 - [Claude Code](https://code.claude.com/docs/en/setup), installed with Anthropic's own installer, so that it's at `~/.local/bin/claude`
+- For `/testflight`: an Apple Developer Program account signed in to Xcode, and your app already created in App Store Connect
 
 ## Install
 
@@ -29,7 +33,25 @@ To see which Claude Xcode will run:
 ./xcode-newest-claude.sh status
 ```
 
-## What it does
+## Upload to TestFlight
+
+Type one of these in a Claude chat in Xcode:
+
+| Command | What it does |
+|---|---|
+| `/testflight` | Commits your work and uploads the current branch |
+| `/testflight merge` | Also merges into your main branch and pushes it |
+| `/testflight test` | Builds and signs the app, but commits and uploads nothing |
+
+Try `/testflight test` first. The upload step is new and has had little testing.
+
+It runs on Claude Sonnet without re-reading your whole chat, so it uses fewer tokens, and a script does the building and uploading. Xcode handles signing and picks the build number. It never submits for review or adds testers, though Apple may send new builds to your internal testers automatically.
+
+- **One platform at a time.** It uploads the iOS version if there is one, otherwise the Mac version. To choose, add the platform: `/testflight macos`.
+- **Your own script comes first.** If your project has `scripts/testflight.sh`, `/testflight` runs that instead. Use one if your app needs special signing.
+- **Your own command is kept.** If you already have a `/testflight` skill in Xcode, the installer leaves it alone.
+
+## How the newest Claude part works
 
 - **Sets one Xcode preference** that points Xcode's Claude agent at `~/.local/bin/claude`.
 - **Checks for updates when you open Xcode**, at most once a day, by running `claude update`.
@@ -46,7 +68,7 @@ New versions of a model family you already use, such as Opus, should arrive on t
 ./xcode-newest-claude.sh uninstall
 ```
 
-Quit and reopen Xcode. It goes back to its built-in Claude. Claude Code, your chats and your memory stay as they are.
+Quit and reopen Xcode. It goes back to its built-in Claude, and `/testflight` is removed. Claude Code, your chats and your memory stay as they are.
 
 Already deleted the download? The installed copy can remove itself:
 
@@ -64,6 +86,8 @@ rm -r ~/Library/Application\ Support/xcode-newest-claude
 defaults delete com.apple.dt.Xcode IDEChatAgentExecutablePathOverride-claude
 ```
 
+To remove `/testflight` too, delete the `testflight` folder in `~/Library/Developer/Xcode/CodingAssistant/ClaudeAgentConfig/skills`, unless it's one you made yourself.
+
 Then quit and reopen Xcode.
 
 </details>
@@ -72,6 +96,7 @@ Then quit and reopen Xcode.
 
 - **Xcode still uses the old version:** quit Xcode completely (Cmd+Q), reopen it and start a new chat. Then run `status`.
 - **Claude stops working in Xcode:** uninstall, then reopen Xcode.
+- **`/testflight` fails:** it shows the errors and where the full log is, in `~/Library/Logs/testflight`.
 - **It isn't updating:** look at `~/Library/Application Support/xcode-newest-claude/log.txt`. It only checks when Xcode opens, so if you leave Xcode open for days, reopen it.
 
 Please [open an issue](https://github.com/amitrathiesh/xcode-newest-claude/issues) with your macOS and Xcode versions and what `status` prints. The paths it prints include your Mac username, so remove that first if you'd rather not share it.
