@@ -35,7 +35,7 @@ To see which Claude Xcode will run:
 
 ## Upload to TestFlight
 
-Type one of these in a Claude chat in Xcode:
+Type one of these in a Claude chat in Xcode, or in `claude` in Terminal:
 
 | Command | What it does |
 |---|---|
@@ -49,7 +49,7 @@ It runs on Claude Sonnet without re-reading your whole chat, so it uses fewer to
 
 - **One platform at a time.** It uploads the iOS version if there is one, otherwise the Mac version. To choose, add the platform: `/testflight macos`.
 - **Your own script comes first.** If your project has `scripts/testflight.sh`, `/testflight` runs that instead. Use one if your app needs special signing.
-- **Your own command is kept.** If you already have a `/testflight` skill in Xcode, the installer leaves it alone.
+- **Your own command is kept.** If you already have a `/testflight` skill in Xcode or Terminal, the installer leaves it alone.
 
 ## How the newest Claude part works
 
@@ -61,6 +61,16 @@ It runs on Claude Sonnet without re-reading your whole chat, so it uses fewer to
 It doesn't change Xcode's own copy of Claude, and it doesn't read your login, code or chats.
 
 New versions of a model family you already use, such as Opus, should arrive on their own. To use a different family, choose it in Xcode.
+
+## Update this project
+
+Claude itself updates on its own, but this script and `/testflight` don't. To get a new version of them, run this in the folder you downloaded:
+
+```bash
+git pull && ./xcode-newest-claude.sh install
+```
+
+It updates `/testflight` in Xcode and Terminal together.
 
 ## Uninstall
 
@@ -86,7 +96,7 @@ rm -r ~/Library/Application\ Support/xcode-newest-claude
 defaults delete com.apple.dt.Xcode IDEChatAgentExecutablePathOverride-claude
 ```
 
-To remove `/testflight` too, delete the `testflight` folder in `~/Library/Developer/Xcode/CodingAssistant/ClaudeAgentConfig/skills`, unless it's one you made yourself.
+To remove `/testflight` too, delete the `testflight` folders in `~/Library/Developer/Xcode/CodingAssistant/ClaudeAgentConfig/skills` and `~/.claude/skills`, unless you made them yourself.
 
 Then quit and reopen Xcode.
 

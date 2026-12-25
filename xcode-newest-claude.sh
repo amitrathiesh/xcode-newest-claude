@@ -22,7 +22,8 @@ DIR="$HOME/Library/Application Support/xcode-newest-claude"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 XCODE_PREFS="$HOME/Library/Preferences/com.apple.dt.Xcode.plist"
 AGENTS="$HOME/Library/Developer/Xcode/CodingAssistant/Agents"
-SKILL="$HOME/Library/Developer/Xcode/CodingAssistant/ClaudeAgentConfig/skills/testflight"
+XCODE_SKILL="$HOME/Library/Developer/Xcode/CodingAssistant/ClaudeAgentConfig/skills/testflight"
+TERMINAL_SKILL="$HOME/.claude/skills/testflight"
 ANTHROPIC_TEAM="Q6L2SF6YDW"
 
 log()     { echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >>"$DIR/log.txt"; }
@@ -99,16 +100,24 @@ check() {
     fi
 }
 
-skill_is_ours() { grep -qs "installed by xcode-newest-claude" "$SKILL/SKILL.md"; }
+skill_is_ours() { grep -qs "installed by xcode-newest-claude" "$1/SKILL.md"; }
 
+skill_state() {
+    if skill_is_ours "$1"; then echo on; elif [ -e "$1" ]; then echo "your own version"; else echo off; fi
+}
+
+# Xcode and Terminal read skills from different folders, so both get a copy.
 install_testflight() {
-    local from; from="$(cd "$(dirname "$0")" && pwd)/testflight"
+    local from skill
+    from="$(cd "$(dirname "$0")" && pwd)/testflight"
     [ -f "$from/SKILL.md" ] || return 0  # run from the installed copy: nothing to add
-    if [ -e "$SKILL" ] && ! skill_is_ours; then
-        echo "You already have your own /testflight, so that was left as it is."
-        return 0
-    fi
-    mkdir -p "$SKILL" && cp "$from/SKILL.md" "$from/testflight.sh" "$SKILL/" && chmod 755 "$SKILL/testflight.sh"
+    for skill in "$XCODE_SKILL" "$TERMINAL_SKILL"; do
+        if [ -e "$skill" ] && ! skill_is_ours "$skill"; then
+            echo "Left your own /testflight as it is: $skill"
+            continue
+        fi
+        mkdir -p "$skill" && cp "$from/SKILL.md" "$from/testflight.sh" "$skill/" && chmod 755 "$skill/testflight.sh"
+    done
 }
 
 install() {
@@ -152,7 +161,7 @@ status() {
     echo "Your Claude:      $(version)"
     echo "Xcode's built-in: $(builtin_version)"
     echo "Background job:   $(launchctl print "gui/$(id -u)/$LABEL" >/dev/null 2>&1 && echo on || echo off)"
-    echo "/testflight:      $(if skill_is_ours; then echo on; elif [ -e "$SKILL" ]; then echo "your own version"; else echo off; fi)"
+    echo "/testflight:      Xcode $(skill_state "$XCODE_SKILL"), Terminal $(skill_state "$TERMINAL_SKILL")"
     echo "Last update check: $(cat "$DIR/last-update" 2>/dev/null || echo never)"
 }
 
@@ -161,10 +170,12 @@ uninstall() {
     if [ "$(setting)" = "$CLAUDE" ]; then defaults delete com.apple.dt.Xcode "$KEY"; fi
     rm -f "$PLIST" "$DIR/xcode-newest-claude.sh" "$DIR/last-launch" "$DIR/last-update" "$DIR/log.txt"
     rmdir "$DIR" 2>/dev/null
-    if skill_is_ours; then
-        rm -f "$SKILL/SKILL.md" "$SKILL/testflight.sh"
-        rmdir "$SKILL" 2>/dev/null
-    fi
+    local skill
+    for skill in "$XCODE_SKILL" "$TERMINAL_SKILL"; do
+        skill_is_ours "$skill" || continue
+        rm -f "$skill/SKILL.md" "$skill/testflight.sh"
+        rmdir "$skill" 2>/dev/null
+    done
     echo "Uninstalled. Quit and reopen Xcode to go back to its built-in Claude."
     echo "Claude Code itself, your chats and your memory were not touched."
 }
