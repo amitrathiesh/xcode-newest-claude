@@ -25,7 +25,10 @@ cd xcode-newest-claude
 ./xcode-newest-claude.sh install
 ```
 
-Quit and reopen Xcode, then start a **new** chat. Older chats may stay on the old version.
+Then:
+
+1. Quit Xcode completely (Cmd+Q) and reopen it.
+2. **Start a new chat.** The latest model doesn't show up until you do. Restarting Xcode isn't enough, and older chats may stay on the old version.
 
 To see which Claude Xcode will run:
 
@@ -55,7 +58,7 @@ It runs on Claude Sonnet without re-reading your whole chat, so it uses fewer to
 
 - **Sets one Xcode preference** that points Xcode's Claude agent at `~/.local/bin/claude`.
 - **Checks for updates when you open Xcode**, at most once a day, by running `claude update`.
-- **Tells you when to restart Xcode** after an update. It never quits Xcode for you.
+- **Tells you when to restart Xcode** after an update. It never quits Xcode for you. Start a new chat after restarting to get the new version.
 - **Checks that Claude Code is signed by Anthropic** after each update. If it isn't, Xcode goes back to its built-in Claude.
 
 It doesn't change Xcode's own copy of Claude, and it doesn't read your login, code or chats.
@@ -104,7 +107,7 @@ Then quit and reopen Xcode.
 
 ## If something goes wrong
 
-- **Xcode still uses the old version:** quit Xcode completely (Cmd+Q), reopen it and start a new chat. Then run `status`.
+- **The latest model isn't showing:** start a new chat. If it still isn't there, quit Xcode completely (Cmd+Q), reopen it, start another new chat, then run `status`.
 - **Claude stops working in Xcode:** uninstall, then reopen Xcode.
 - **`/testflight` fails:** it shows the errors and where the full log is, in `~/Library/Logs/testflight`.
 - **It isn't updating:** look at `~/Library/Application Support/xcode-newest-claude/log.txt`. It only checks when Xcode opens, so if you leave Xcode open for days, reopen it.
